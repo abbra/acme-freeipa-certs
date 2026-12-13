@@ -1,0 +1,24 @@
+policy_module(acme_freeipa_certs, 1.0.0)
+
+########################################
+#
+# Declarations
+#
+
+require {
+	type httpd_t;
+	class tcp_socket name_connect;
+}
+
+type acme_freeipa_http_port_t;
+corenet_port(acme_freeipa_http_port_t)
+
+########################################
+#
+# Local policy
+#
+
+# Allow Apache httpd to reverse-proxy /.well-known/acme-challenge/ to
+# akamu-cli's local HTTP-01 listener port (default 8880/tcp) without
+# enabling the broad httpd_can_network_connect boolean.
+allow httpd_t acme_freeipa_http_port_t:tcp_socket name_connect;
