@@ -75,28 +75,45 @@ def ensure_ipa_vhost_passphrase(
     key_type: str,
     dry_run: bool = False,
 ) -> tuple[Path, str]:
-    """Ensure a passphrase file exists in `/var/lib/ipa/passwds/<server>-<port>-<ALG>`
-    for FreeIPA's global `SSLPassPhraseDialog exec:/usr/libexec/ipa/ipa-httpd-pwdreader`.
+    """Ensure passphrase file(s) exist in `/var/lib/ipa/passwds/` for FreeIPA's
+    global `SSLPassPhraseDialog exec:/usr/libexec/ipa/ipa-httpd-pwdreader`.
+
+    Note: Apache mod_ssl inspects the PEM header before decrypting; for PKCS#8
+    encrypted keys (`BEGIN ENCRYPTED PRIVATE KEY`), mod_ssl passes `RSA` as
+    the algorithm argument even when the underlying key is ECDSA or ML-DSA.
+    We therefore always provision `<server>-<port>-RSA` (without trailing
+    newline, matching FreeIPA's convention) and, when `key_type != "RSA"`,
+    also provision `<server>-<port>-<key_type>` with the same passphrase.
     """
     assert cert.vhost is not None
     server_name = cert.vhost.server_name or cert.domains[0]
-    passwd_file = cert.vhost.ipa_passwds_dir / f"{server_name}-{cert.vhost.port}-{key_type}"
+    rsa_passwd_file = cert.vhost.ipa_passwds_dir / f"{server_name}-{cert.vhost.port}-RSA"
+    alg_passwd_file = cert.vhost.ipa_passwds_dir / f"{server_name}-{cert.vhost.port}-{key_type}"
 
-    if passwd_file.exists() and not cert.vhost.rotate_passphrase:
-        passphrase = passwd_file.read_text(encoding="utf-8").strip()
-        if passphrase:
-            logger.debug("Reusing existing IPA httpd passphrase file: %s", passwd_file)
-            return passwd_file, passphrase
+    target_files = [rsa_passwd_file]
+    if alg_passwd_file != rsa_passwd_file:
+        target_files.append(alg_passwd_file)
 
-    passphrase = secrets.token_urlsafe(32)
-    logger.info("Provisioning IPA httpd passphrase file: %s", passwd_file)
-    atomic_write_bytes(
-        (passphrase + "\n").encode("utf-8"),
-        passwd_file,
-        mode=0o600,
-        dry_run=dry_run,
-    )
-    return passwd_file, passphrase
+    passphrase = ""
+    if not cert.vhost.rotate_passphrase:
+        for candidate in target_files:
+            if candidate.exists():
+                existing = candidate.read_text(encoding="utf-8").strip()
+                if existing:
+                    passphrase = existing
+                    logger.debug("Reusing existing IPA httpd passphrase file: %s", candidate)
+                    break
+
+    if not passphrase:
+        passphrase = secrets.token_urlsafe(32)
+
+    raw_bytes = passphrase.encode("utf-8")
+    for target in target_files:
+        if not target.exists() or cert.vhost.rotate_passphrase or target.read_bytes() != raw_bytes:
+            logger.info("Provisioning IPA httpd passphrase file: %s", target)
+            atomic_write_bytes(raw_bytes, target, mode=0o600, dry_run=dry_run)
+
+    return rsa_passwd_file, passphrase
 
 
 def _run_httpd_cmd(cmd: list[str], dry_run: bool = False) -> None:
@@ -148,7 +165,7 @@ def deploy_split_vhost(cert: CertConfig, dry_run: bool = False) -> None:
         _run_httpd_cmd(test_args, dry_run=dry_run)
 
     if cert.vhost.reload_httpd:
-        _run_httpd_cmd(["systemctl", "reload", "httpd"], dry_run=dry_run)
+        _run_httpd_cmd(["systemctl", "reload-or-restart", "httpd"], dry_run=dry_run)
 
 
 def render_challenge_proxy_conf(http_port: int = 8880) -> str:

@@ -60,7 +60,7 @@ def test_split_vhost_atomic_deploy_and_reload(tmp_path: Path) -> None:
     assert stat.S_IMODE(dst_cert.stat().st_mode) == 0o644
     assert stat.S_IMODE(dst_key.stat().st_mode) == 0o600
     assert ["/usr/sbin/httpd", "-t"] in cmds
-    assert ["systemctl", "reload", "httpd"] in cmds
+    assert ["systemctl", "reload-or-restart", "httpd"] in cmds
 
 
 def test_split_vhost_encrypted_key_with_ipa_pwdreader(tmp_path: Path) -> None:
@@ -97,7 +97,11 @@ def test_split_vhost_encrypted_key_with_ipa_pwdreader(tmp_path: Path) -> None:
     deploy_split_vhost(cert)
 
     passwd_file = passwds_dir / "example.com-443-ECC"
+    rsa_passwd_file = passwds_dir / "example.com-443-RSA"
     assert passwd_file.exists()
+    assert rsa_passwd_file.exists()
+    assert passwd_file.read_bytes() == rsa_passwd_file.read_bytes()
+    assert not rsa_passwd_file.read_bytes().endswith(b"\n")
     assert stat.S_IMODE(passwd_file.stat().st_mode) == 0o600
     assert stat.S_IMODE(dst_key.stat().st_mode) == 0o600
     assert dst_key.read_bytes().startswith(b"-----BEGIN ENCRYPTED PRIVATE KEY-----")
@@ -149,7 +153,9 @@ def test_split_vhost_encrypted_mldsa_key(tmp_path: Path) -> None:
     deploy_split_vhost(cert)
 
     passwd_file = passwds_dir / "example.com-443-ML-DSA-65"
+    rsa_passwd_file = passwds_dir / "example.com-443-RSA"
     assert passwd_file.exists()
+    assert rsa_passwd_file.exists()
     proc = subprocess.run(
         ["openssl", "pkey", "-in", str(dst_key), "-passin", f"file:{passwd_file}", "-noout"],
         capture_output=True,
