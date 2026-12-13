@@ -40,7 +40,9 @@ jobs:
             nodejs /usr/bin/node
       - uses: actions/checkout@v7
       - name: Build RPMs
+        shell: bash
         run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
           mkdir -p "$RUNNER_TEMP/rpmbuild"/{BUILD,RPMS,SOURCES,SPECS,SRPMS} acme-rpms
           git archive --format=tar.gz --prefix=acme-freeipa-certs-0.1.0/ HEAD \
             > "$RUNNER_TEMP/rpmbuild/SOURCES/acme-freeipa-certs-0.1.0.tar.gz"

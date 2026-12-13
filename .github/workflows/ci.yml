@@ -37,7 +37,9 @@ jobs:
             nodejs /usr/bin/node
       - uses: actions/checkout@v7
       - name: Validate spec and build RPMs
+        shell: bash
         run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
           rpmspec --parse acme-freeipa-certs.spec >/dev/null
           mkdir -p "$RUNNER_TEMP/rpmbuild"/{BUILD,RPMS,SOURCES,SPECS,SRPMS}
           git archive --format=tar.gz --prefix=acme-freeipa-certs-0.1.0/ HEAD \
