@@ -1,0 +1,48 @@
+---
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  unit-tests:
+    name: Unit tests (Fedora 45)
+    runs-on: ubuntu-latest
+    container: quay.io/fedora/fedora:45
+    steps:
+      - name: Install test dependencies
+        run: |
+          dnf install -y tar gzip git-core openssl python3-pytest python3-setuptools \
+            nodejs /usr/bin/node
+      - uses: actions/checkout@v7
+      - name: Run pytest
+        run: pytest -v
+
+  rpm-build:
+    name: RPM & SELinux policy build (Fedora 45)
+    runs-on: ubuntu-latest
+    container: quay.io/fedora/fedora:45
+    steps:
+      - name: Install build dependencies
+        run: |
+          dnf install -y tar gzip bzip2 git-core make rpm-build \
+            python3-devel python3-setuptools pyproject-rpm-macros \
+            selinux-policy-devel systemd-rpm-macros \
+            nodejs /usr/bin/node
+      - uses: actions/checkout@v7
+      - name: Validate spec and build RPMs
+        run: |
+          rpmspec --parse acme-freeipa-certs.spec >/dev/null
+          mkdir -p "$RUNNER_TEMP/rpmbuild"/{BUILD,RPMS,SOURCES,SPECS,SRPMS}
+          git archive --format=tar.gz --prefix=acme-freeipa-certs-0.1.0/ HEAD \
+            > "$RUNNER_TEMP/rpmbuild/SOURCES/acme-freeipa-certs-0.1.0.tar.gz"
+          cp acme-freeipa-certs.spec "$RUNNER_TEMP/rpmbuild/SPECS/"
+          rpmbuild --define "_topdir $RUNNER_TEMP/rpmbuild" --define "_tmppath /tmp" \
+            -ba "$RUNNER_TEMP/rpmbuild/SPECS/acme-freeipa-certs.spec"
+          ls -lh "$RUNNER_TEMP/rpmbuild/RPMS/noarch/"

@@ -3,19 +3,21 @@
 # Certificates (MTC) issued by Akamu using COPR abbra/pqc + abbra/openssl3.5-mtc.
 #
 # Usage:
-#   tests/e2e/run-mtc-e2e.sh [--ci-freeipa DIR] [--workdir DIR] [--keep]
+#   tests/e2e/run-mtc-e2e.sh [--ci-freeipa DIR] [--workdir DIR] [--rpms-dir DIR] [--keep]
 
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 CI_FREEIPA="${CI_FREEIPA:-$HOME/src/ci-freeipa}"
 WORKDIR=""
+RPMS_DIR=""
 KEEP_VMS=0
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --ci-freeipa) CI_FREEIPA="$2"; shift 2 ;;
         --workdir)    WORKDIR="$2"; shift 2 ;;
+        --rpms-dir)   RPMS_DIR="$2"; shift 2 ;;
         --keep)       KEEP_VMS=1; shift ;;
         *) echo "Unknown option: $1" >&2; exit 2 ;;
     esac
@@ -48,17 +50,25 @@ cleanup() {
 }
 trap cleanup EXIT
 
-echo "== 1. Building acme-freeipa-certs and -selinux RPMs =="
-tar --exclude=.git --exclude=.pytest_cache --exclude=__pycache__ \
-    --transform 's,^\.,acme-freeipa-certs-0.1.0,' \
-    -czf "$WORKDIR/rpmbuild/SOURCES/acme-freeipa-certs-0.1.0.tar.gz" \
-    -C "$REPO_ROOT" .
-cp "$REPO_ROOT/acme-freeipa-certs.spec" "$WORKDIR/rpmbuild/SPECS/"
-rpmbuild --define "_topdir $WORKDIR/rpmbuild" --define "_tmppath /tmp" \
-    -bb "$WORKDIR/rpmbuild/SPECS/acme-freeipa-certs.spec" >/dev/null
-ls -lh "$WORKDIR/rpmbuild/RPMS/noarch/"
+if [[ -n "$RPMS_DIR" ]]; then
+    RPMS_DIR="$(cd "$RPMS_DIR" && pwd)"
+    echo "== 1. Using pre-built RPMs from $RPMS_DIR =="
+    ls -lh "$RPMS_DIR"/*.rpm
+    RPM_GLOB="$RPMS_DIR/*.rpm"
+else
+    echo "== 1. Building acme-freeipa-certs and -selinux RPMs =="
+    tar --exclude=.git --exclude=.pytest_cache --exclude=__pycache__ \
+        --transform 's,^\.,acme-freeipa-certs-0.1.0,' \
+        -czf "$WORKDIR/rpmbuild/SOURCES/acme-freeipa-certs-0.1.0.tar.gz" \
+        -C "$REPO_ROOT" .
+    cp "$REPO_ROOT/acme-freeipa-certs.spec" "$WORKDIR/rpmbuild/SPECS/"
+    rpmbuild --define "_topdir $WORKDIR/rpmbuild" --define "_tmppath /tmp" \
+        -bb "$WORKDIR/rpmbuild/SPECS/acme-freeipa-certs.spec" >/dev/null
+    ls -lh "$WORKDIR/rpmbuild/RPMS/noarch/"
+    RPM_GLOB="$WORKDIR/rpmbuild/RPMS/noarch/*.rpm"
+fi
 
-sed "s|__RPM_GLOB__|$WORKDIR/rpmbuild/RPMS/noarch/*.rpm|g" \
+sed "s|__RPM_GLOB__|$RPM_GLOB|g" \
     "$REPO_ROOT/tests/e2e/qemu-mtc.yaml" > "$ENV_YAML"
 "$FREEIPA_ENV" check "$ENV_YAML"
 
