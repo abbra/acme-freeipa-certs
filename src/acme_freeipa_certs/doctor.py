@@ -144,6 +144,16 @@ def _check_cert_requirements(certs: list[CertConfig], results: list[CheckResult]
             else:
                 results.append(CheckResult("FAIL", tool, f"{tool} not found (required for mode=ipa)"))
 
+        for cert in certs:
+            if cert.enabled and cert.mode == "ipa" and cert.ipa.dirman_password_file is None:
+                results.append(
+                    CheckResult(
+                        "WARN",
+                        f"ipa-dirman-pw:{cert.name}",
+                        "ipa.dirman_password_file is not set; non-interactive ipa-server-certinstall requires it",
+                    )
+                )
+
     if uses_vhost:
         httpd_bin = shutil.which("httpd") or shutil.which("apachectl")
         if httpd_bin:

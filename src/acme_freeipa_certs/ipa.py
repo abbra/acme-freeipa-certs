@@ -30,7 +30,7 @@ def _run_cmd(
     logger.info("Running: %s", shlex.join(shown))
     if dry_run:
         return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
-    proc = subprocess.run(cmd, text=True, capture_output=True, check=False)
+    proc = subprocess.run(cmd, stdin=subprocess.DEVNULL, text=True, capture_output=True, check=False)
     if proc.stdout:
         logger.debug("stdout:\n%s", proc.stdout.rstrip())
     if proc.stderr:
