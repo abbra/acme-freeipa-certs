@@ -11,7 +11,7 @@ from .akamu import AkamuClient
 from .apache import deploy_split_vhost
 from .config import CertConfig, GlobalConfig
 from .ipa import deploy_ipa_cert
-from .x509 import file_leaf_fingerprint
+from .x509 import file_leaf_fingerprint, normalize_cert_to_pem
 
 logger = logging.getLogger(__name__)
 
@@ -98,6 +98,9 @@ def issue_and_deploy(
     """Issue a certificate via akamu-cli and optionally deploy it."""
     before_fp = file_leaf_fingerprint(cert.out_cert)
     client.issue(cert, dry_run=dry_run)
+    if not dry_run:
+        if normalize_cert_to_pem(cert.out_cert):
+            logger.info("Normalized DER certificate %s to PEM", cert.out_cert)
     after_fp = before_fp if dry_run else file_leaf_fingerprint(cert.out_cert)
     changed = (before_fp != after_fp) or dry_run
 
@@ -138,6 +141,8 @@ def renew_and_deploy(
             after_fingerprint=before_fp,
         )
 
+    if normalize_cert_to_pem(cert.out_cert):
+        logger.info("Normalized DER certificate %s to PEM", cert.out_cert)
     after_fp = file_leaf_fingerprint(cert.out_cert)
     changed = before_fp != after_fp
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import re
 import subprocess
 import tempfile
@@ -102,11 +103,47 @@ def inspect_cert_pem(pem_block: str) -> CertInfo:
     )
 
 
+def der_bytes_to_pem(der_bytes: bytes) -> str:
+    """Wrap raw DER X.509 certificate bytes in a standard PEM block."""
+    b64 = base64.encodebytes(der_bytes).decode("ascii")
+    return f"-----BEGIN CERTIFICATE-----\n{b64}-----END CERTIFICATE-----\n"
+
+
+def read_cert_as_pem_text(cert_path: Path) -> str:
+    """Read a certificate file as PEM text, converting raw DER (e.g. MTC) if needed."""
+    raw = cert_path.read_bytes()
+    if b"-----BEGIN CERTIFICATE-----" in raw:
+        return raw.decode("utf-8")
+    if raw and raw[0] == 0x30:
+        return der_bytes_to_pem(raw)
+    raise X509Error(f"Unrecognized certificate format in {cert_path}")
+
+
+def normalize_cert_to_pem(cert_path: Path) -> bool:
+    """If `cert_path` contains a raw DER certificate (such as an Akamu MTC
+    StandaloneCertificate), rewrite it atomically in PEM format.
+
+    Returns True if conversion was performed, False if already PEM or missing.
+    """
+    if not cert_path.exists():
+        return False
+    raw = cert_path.read_bytes()
+    if b"-----BEGIN CERTIFICATE-----" in raw:
+        return False
+    if raw and raw[0] == 0x30:
+        pem_text = der_bytes_to_pem(raw)
+        tmp = cert_path.with_suffix(cert_path.suffix + ".pemtmp")
+        tmp.write_text(pem_text, encoding="utf-8")
+        tmp.replace(cert_path)
+        return True
+    return False
+
+
 def file_leaf_info(cert_path: Path) -> CertInfo | None:
-    """Return CertInfo for the leaf certificate in a PEM file, or None if missing."""
+    """Return CertInfo for the leaf certificate in a PEM or DER file, or None if missing."""
     if not cert_path.exists():
         return None
-    blocks = split_pem_chain(cert_path.read_text(encoding="utf-8"))
+    blocks = split_pem_chain(read_cert_as_pem_text(cert_path))
     return inspect_cert_pem(blocks[0])
 
 

@@ -12,6 +12,7 @@ from acme_freeipa_certs.x509 import (
     extract_ca_chain,
     file_leaf_info,
     inspect_cert_pem,
+    normalize_cert_to_pem,
     split_pem_chain,
 )
 
@@ -163,3 +164,29 @@ def test_detect_and_encrypt_mldsa_keys(tmp_path: Path) -> None:
             check=False,
         )
         assert proc.returncode == 0
+
+
+def test_der_certificate_normalized_to_pem(tmp_path: Path) -> None:
+    key = tmp_path / "k.key"
+    der = tmp_path / "mtc-like.der"
+    _openssl(["ecparam", "-name", "prime256v1", "-genkey", "-noout", "-out", str(key)], tmp_path)
+    _openssl(
+        [
+            "req", "-x509", "-new", "-key", str(key), "-sha256", "-days", "10",
+            "-subj", "/CN=mtc.example.com", "-outform", "DER", "-out", str(der),
+        ],
+        tmp_path,
+    )
+
+    # file_leaf_info handles raw DER transparently
+    info = file_leaf_info(der)
+    assert info is not None
+    assert info.cn == "mtc.example.com"
+
+    # normalize_cert_to_pem converts DER in place and is idempotent
+    assert normalize_cert_to_pem(der) is True
+    assert der.read_text(encoding="utf-8").startswith("-----BEGIN CERTIFICATE-----\n")
+    assert normalize_cert_to_pem(der) is False
+    info_after = file_leaf_info(der)
+    assert info_after is not None
+    assert info_after.sha256_fingerprint == info.sha256_fingerprint
