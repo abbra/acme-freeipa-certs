@@ -172,6 +172,16 @@ acme-ipa-cert migrate certbot --mode ipa
 
 ---
 
+## End-to-End QEMU Testing (with Akāmu & Merkle Tree Certificates)
+
+An automated `ci-freeipa` QEMU Fedora 45 test suite is included in `tests/e2e/` using COPRs `abbra/pqc` (Akāmu server/client) and `abbra/openssl3.5-mtc` (OpenSSL & `httpd` MTC backports) with SELinux Enforcing:
+
+```bash
+./tests/e2e/run-mtc-e2e.sh --ci-freeipa ~/src/ci-freeipa
+```
+
+---
+
 ## License
 
 GPL-3.0-or-later

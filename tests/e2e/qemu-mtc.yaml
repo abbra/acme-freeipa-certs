@@ -1,0 +1,37 @@
+# ci-freeipa QEMU Fedora 45 preset for testing acme-freeipa-certs with
+# Merkle Tree Certificates (MTC) issued by Akamu.
+#
+# Uses:
+#   - COPR abbra/pqc: akamu, akamu-client, PQC FreeIPA packages
+#   - COPR abbra/openssl3.5-mtc: OpenSSL & httpd backports with MTC support
+#
+# Normally invoked via tests/e2e/run-mtc-e2e.sh, which substitutes RPM_GLOB
+# with the freshly built acme-freeipa-certs RPMs.
+name: acme-freeipa-certs-mtc-e2e
+provider: nested
+inner: external
+domain: ipa.test
+hosts:
+  - {role: master, name: master1}
+  - {role: client, name: acme1}
+resources:
+  master: {memory: 3500m, memory-swap: 6600m}
+  client: {memory: 1536m, memory-swap: 2048m}
+run:
+  mode: integration
+  setup_dns: true
+  tests:
+    - test_integration/test_installation.py::TestInstallMaster::test_install_master
+vm:
+  backend: qemu
+  dns: [8.8.8.8, 1.1.1.1]
+  image: containerdisk:ghcr.io/freeipa/ci-freeipa-vm-images/fedora-45:latest
+  cpus: 4
+  disk: 40G
+  guest_packages: [ipa-distro, akamu, akamu-client]
+  copr:
+    - abbra/pqc
+    - abbra/openssl3.5-mtc
+  selinux: enforcing
+  rpms:
+    - __RPM_GLOB__
