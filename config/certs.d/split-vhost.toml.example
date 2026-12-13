@@ -1,0 +1,36 @@
+# /etc/acme-freeipa-certs/certs.d/public-site.toml
+# Split Apache VirtualHost mode:
+#   - Public server (https://example.com) uses this externally provisioned ACME certificate
+#   - FreeIPA server on the same Apache instance (https://id.example.com) keeps its IPA-own certificate
+# FreeIPA's httpd cert and CA trust store are NOT modified.
+
+name = "public-site"
+enabled = true
+mode = "split-vhost"
+domains = ["example.com", "www.example.com"]
+
+[challenge]
+type = "http-01"
+http_port = 8880
+
+[vhost]
+cert_path = "/etc/pki/acme-freeipa-certs/public-site/fullchain.pem"
+key_path = "/etc/pki/acme-freeipa-certs/public-site/privkey.pem"
+ipa_hostname = "id.example.com"
+# FreeIPA configures mod_ssl globally with:
+#   SSLPassPhraseDialog exec:/usr/libexec/ipa/ipa-httpd-pwdreader
+# When encrypt_key = true (default), the deployed private key is encrypted
+# with AES-256-CBC and its passphrase is stored in:
+#   /var/lib/ipa/passwds/<server_name>-<port>-<RSA|ECC|DSA|ML-DSA-44|ML-DSA-65|ML-DSA-87>
+encrypt_key = true
+server_name = "example.com"
+port = 443
+ipa_passwds_dir = "/var/lib/ipa/passwds"
+rotate_passphrase = false
+# Optional override for the algorithm suffix if your mod_ssl build passes a custom token:
+# key_type_override = "ML-DSA-65"
+test_httpd_config = true
+reload_httpd = true
+
+# Optional hook executed after successful deployment:
+# post_deploy_hook = "systemctl reload postfix dovecot"

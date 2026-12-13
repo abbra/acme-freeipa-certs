@@ -1,0 +1,33 @@
+# /etc/acme-freeipa-certs/config.toml
+# Global defaults for acme-freeipa-certs (using akamu-cli from akamu-client)
+
+[acme]
+server = "https://acme-v02.api.letsencrypt.org/directory"
+# For Let's Encrypt staging:
+# server = "https://acme-staging-v02.api.letsencrypt.org/directory"
+# For Akamu multi-CA servers:
+# server = "https://ca.internal.example"
+# ca = "default"
+# server_ca = "/etc/pki/ca-trust/source/anchors/internal-ca.pem"
+
+account_key = "/var/lib/acme-freeipa-certs/account.key.pem"
+account_key_type = "ec:P-256"
+cert_key_type = "ec:P-256"
+contact = ["mailto:admin@example.com"]
+poll_timeout = 120
+
+# Optional External Account Binding (EAB) or Kerberos/GSSAPI EAB:
+# eab_kid = "..."
+# eab_key = "..."
+# eab_alg = "HS256"
+# gssapi_keytab = "/etc/acme-freeipa-certs/eab.keytab"
+
+[challenge]
+# Local port where akamu-cli serves http-01 challenges behind Apache ProxyPass
+http_port = 8880
+
+[paths]
+akamu_cli = "/usr/bin/akamu-cli"
+state_dir = "/var/lib/acme-freeipa-certs"
+pki_dir = "/etc/pki/acme-freeipa-certs"
+system_ca_bundle = "/etc/pki/tls/certs/ca-bundle.crt"

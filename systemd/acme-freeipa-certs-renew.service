@@ -1,0 +1,13 @@
+[Unit]
+Description=Renew ACME certificates for FreeIPA and split Apache VirtualHosts
+Documentation=https://github.com/freeipa/acme-freeipa-certs
+After=network-online.target httpd.service ipa.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/acme-ipa-cert renew
+# Avoid noisy restarts when ARI reports certificates are not yet due
+SuccessExitStatus=0
+PrivateTmp=true
+ProtectHome=true

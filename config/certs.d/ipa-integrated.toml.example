@@ -1,0 +1,33 @@
+# /etc/acme-freeipa-certs/certs.d/ipa.toml
+# Integrated FreeIPA mode: installs ACME certificate into FreeIPA services
+# and dynamically keeps FreeIPA's CA trust store synchronized.
+
+name = "ipa"
+enabled = true
+mode = "ipa"
+domains = ["id.example.com"]
+
+[challenge]
+type = "http-01"
+http_port = 8880
+
+# Alternative: DNS-01 using built-in FreeIPA DNS hook:
+# [challenge]
+# type = "dns-01"
+# dns_hook = "/usr/bin/acme-ipa-dns-hook"
+# [challenge.dns_hook_env]
+# ACME_IPA_KEYTAB = "/etc/acme-freeipa-certs/dns.keytab"
+# ACME_IPA_PRINCIPAL = "acme-dns/id.example.com@EXAMPLE.COM"
+
+[ipa]
+# Any subset of: "http", "dirsrv", "pkinit"
+services = ["http"]
+# Automatically extract CA chain + verified system root and run ipa-cacert-manage + ipa-certupdate
+sync_ca_chain = true
+# Required when services includes "dirsrv" (chmod 0600 root:root)
+# dirman_password_file = "/etc/acme-freeipa-certs/dirman.pw"
+restart_services = true
+restart_via_ipactl = false
+
+# Optional hook executed after successful deployment:
+# post_deploy_hook = "/usr/local/bin/notify-cert-deployed"

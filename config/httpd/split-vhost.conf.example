@@ -1,0 +1,36 @@
+# Example split-setup Apache VirtualHost configuration
+# Public site: https://example.com (ACME external certificate)
+# FreeIPA:     https://id.example.com (IPA-own certificate, untouched)
+#
+# You can generate a tailored version of this file with:
+#   acme-ipa-cert render-apache split-vhost --cert public-site --out /etc/httpd/conf.d/vhost-example.com.conf
+
+<VirtualHost *:80>
+    ServerName example.com
+    ServerAlias www.example.com
+
+    RewriteEngine On
+    # Proxy ACME HTTP-01 challenges directly to akamu-cli
+    RewriteRule ^/\.well-known/acme-challenge/(.*)$ http://127.0.0.1:8880/.well-known/acme-challenge/$1 [P,L]
+    # Redirect other HTTP requests to HTTPS on this public hostname (not id.example.com)
+    RewriteRule ^/(.*)$ https://example.com/$1 [R=301,L]
+</VirtualHost>
+
+<VirtualHost *:443>
+    ServerName example.com
+    ServerAlias www.example.com
+    DocumentRoot /var/www/html
+
+    # Keep RewriteEngine local to this VirtualHost so global ipa-rewrite.conf
+    # rules are NOT inherited.
+    RewriteEngine On
+
+    SSLEngine on
+    SSLCertificateFile /etc/pki/acme-freeipa-certs/public-site/fullchain.pem
+    SSLCertificateKeyFile /etc/pki/acme-freeipa-certs/public-site/privkey.pem
+
+    <Directory "/var/www/html">
+        AllowOverride None
+        Require all granted
+    </Directory>
+</VirtualHost>
