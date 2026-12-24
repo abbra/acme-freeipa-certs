@@ -28,7 +28,7 @@ vm:
   image: containerdisk:ghcr.io/freeipa/ci-freeipa-vm-images/fedora-45:latest
   cpus: 4
   disk: 40G
-  guest_packages: [ipa-distro, akamu, akamu-client]
+  guest_packages: [ipa-distro, akamu, akamu-client, certbot, socat]
   copr:
     - abbra/pqc
     - abbra/openssl3.5-mtc

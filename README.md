@@ -180,6 +180,13 @@ An automated `ci-freeipa` QEMU Fedora 45 test suite is included in `tests/e2e/` 
 ./tests/e2e/run-mtc-e2e.sh --ci-freeipa ~/src/ci-freeipa
 ```
 
+The test requests MTCs from Akāmu with three ACME clients:
+
+- `akamu-client`, through `acme-ipa-cert`; this certificate is deployed to Apache.
+- `certbot` and `acme.sh`, with ML-DSA-65 keys. certbot cannot create ML-DSA keys, and neither can acme.sh 3.1.8, so `openssl req` creates the key and the CSR, and the client gets it with `--csr` (certbot) or `--sign-csr --csr` (acme.sh). Neither client can renew such a certificate with a new key by itself.
+
+certbot needs an Akāmu server that returns the MTC CA certificate after the MTC. certbot rejects a chain of one certificate.
+
 ---
 
 ## License
